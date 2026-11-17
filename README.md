@@ -4,7 +4,6 @@
 <p align="center"><b>As contas da família num lugar só.</b><br>O que vence, o que sobra e o que está investido. O que um lança, o outro vê na hora.</p>
 
 <p align="center">
-  <img src="docs/celular-painel.png" width="180" alt="Painel">
   <img src="docs/celular-contas.png" width="180" alt="Contas do mês">
   <img src="docs/celular-mercado.png" width="180" alt="Lista do mercado">
   <img src="docs/celular-desejos.png" width="180" alt="Lista de desejos">
@@ -16,8 +15,7 @@
 
 ## O que ele faz
 
-- **Painel do mês:** quanto sobra (em verde), dividido em 1º mercado, 2º reserva e 3º livre.
-- **Contas:** fixas, cartões, parcelas e receitas. As que se repetem aparecem sozinhas nos próximos meses; parcelas contam até acabar. Um toque marca como pago.
+- **Contas, numa tela só:** dinheiro do mês − já pago − falta pagar = sobra no fim do mês. Um toque marca a conta como paga e ela passa para "Já pago". O que sobra passa para o mês seguinte. As contas que se repetem aparecem sozinhas; parcelas contam até acabar.
 - **Vencimentos:** cada conta tem o dia de vencimento; o app abre no mês que ainda tem conta em aberto, avisa o que vence em até 3 dias e o que está atrasado. Dá para mudar o valor só de um mês (conta de luz, cartão).
 - **Lista de desejos:** o que a família quer comprar, por prioridade, com a previsão de quando cabe no orçamento.
 - **Lista do mercado:** itens por categoria e em ordem alfabética, com quantidade e total sempre visível no topo. O que você já tem vai para "Em casa" (estoque), sai da soma e pode voltar sozinho para a lista no mês que você escolher.
@@ -26,7 +24,7 @@
 - **Funciona no PC e no celular:** no navegador ou instalado na tela inicial (Android e iPhone). Tema escuro e claro.
 - **Privacidade:** cada família só enxerga os próprios dados; qualquer pessoa pode excluir a própria conta pelo app.
 
-<p align="center"><img src="docs/pc-painel.png" width="720" alt="Versão para PC"></p>
+<p align="center"><img src="docs/pc-contas.png" width="720" alt="Versão para PC"></p>
 
 ## Experimente sem instalar nada
 

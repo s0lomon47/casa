@@ -187,9 +187,8 @@
     phase: 'loading',          // loading | auth | onboarding | app | recovery
     authView: 'login',         // login | signup | forgot
     onboardTab: 'criar',
-    view: 'painel',
+    view: 'contas',
     mes: ym(),
-    filtroContas: 'despesa',
     user: null, membro: null, familia: null, membros: [],
     data: { contas: [], pagamentos: [], mercado_itens: [], aplicacoes: [], aportes: [], desejos: [] },
     semDesejos: false,
@@ -201,7 +200,7 @@
     pendingRender: false,
     msg: ''
   };
-  const VIEWS = ['painel', 'contas', 'mercado', 'desejos', 'reserva', 'ajustes'];
+  const VIEWS = ['contas', 'mercado', 'desejos', 'reserva', 'ajustes'];
 
   // ---------------------------------------------------------------- cálculos
   function ativaNoMes(c, m) {
@@ -270,8 +269,6 @@
     }
     return out.sort((a, b) => a.mes.localeCompare(b.mes) || a.dias - b.dias);
   }
-  // Mês mais antigo (antes do atual) que ainda tem conta sem pagar
-  function mesComPendencia() { const v = vencendo().find((c) => c.mes < ym()); return v ? v.mes : null; }
   const CATS = ['Alimentos', 'Carnes e frios', 'Hortifrúti', 'Padaria e laticínios', 'Bebidas', 'Higiene', 'Limpeza', 'Casa', 'Pet', 'Outros'];
   const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   // Palavras que indicam a categoria ("=" na frente = palavra inteira)
@@ -502,7 +499,7 @@
 
   // ---------------------------------------------------------------- app: estrutura
   function navLinks() {
-    const items = [['painel', 'Painel', I.home], ['contas', 'Contas', I.list], ['mercado', 'Mercado', I.cart], ['desejos', 'Desejos', I.gift], ['reserva', 'Reserva', I.trend]];
+    const items = [['contas', 'Contas', I.home], ['mercado', 'Mercado', I.cart], ['desejos', 'Desejos', I.gift], ['reserva', 'Reserva', I.trend]];
     return items.map(([v, l, ic]) => `<a class="navlink" href="#${v}" ${S.view === v ? 'aria-current="page"' : ''}>${ic}<span>${l}</span></a>`).join('');
   }
   function monthSwitch() {
@@ -514,15 +511,14 @@
     : `<button class="iconbtn" data-act="tema-toggle" aria-label="Usar tema escuro" title="Tema escuro">${I.moon}</button>`;
   // Quanto ainda está disponível no mês atual, sempre visível no topo
   function disponivelFixo() {
-    const m = ym();
-    if (S.view === 'painel' && S.mes === m) return '';
-    const b = balanco(m); if (!b.l.length && !b.ant) return '';
-    return `<a class="subbar dispo" href="#painel" data-act="ir-hoje" aria-label="Disponível em ${nomeMes(m)}: ${brl(b.final)}. Abrir o painel">
-      <span class="small muted">Disponível em ${nomeMes(m)}</span><b class="num ${b.final >= 0 ? 'green' : 'danger'}">${brl(b.final)}</b></a>`;
+    if (S.view === 'contas') return '';
+    const m = ym(); const b = balanco(m); if (!b.l.length && !b.ant) return '';
+    return `<a class="subbar dispo" href="#contas" data-act="ir-hoje" aria-label="Sobra de ${nomeMes(m)}: ${brl(b.final)}. Abrir as contas">
+      <span class="small muted">Sobra de ${nomeMes(m)}</span><b class="num ${b.final >= 0 ? 'green' : 'danger'}">${brl(b.final)}</b></a>`;
   }
   function shell(inner) {
-    const titulos = { painel: 'Painel', contas: 'Contas', mercado: 'Mercado', desejos: 'Desejos', reserva: 'Reserva', ajustes: 'Ajustes' };
-    const showMonth = S.view === 'painel' || S.view === 'contas';
+    const titulos = { contas: 'Contas', mercado: 'Mercado', desejos: 'Desejos', reserva: 'Reserva', ajustes: 'Ajustes' };
+    const showMonth = S.view === 'contas';
     return `${DEMO ? '<div class="demo-banner">Modo demonstração · dados de exemplo salvos só neste navegador</div>' : ''}
     <div class="shell">
       <aside class="sidebar">
@@ -542,92 +538,38 @@
       </div>
     </div>
     <nav class="bottomnav" aria-label="Menu">${navLinks()}</nav>
-    ${S.view === 'painel' || S.view === 'contas' ? `<button class="fab" data-act="nova-conta" aria-label="Nova conta">${I.plus}</button>` : ''}
+    ${S.view === 'contas' ? `<button class="fab" data-act="nova-conta" aria-label="Nova conta">${I.plus}</button>` : ''}
     ${S.view === 'desejos' && !S.semDesejos ? `<button class="fab" data-act="novo-desejo" aria-label="Novo desejo">${I.plus}</button>` : ''}`;
   }
 
-  // ---------------------------------------------------------------- Painel
-  // Linhas do balanço: sobra do mês anterior + receitas − despesas
-  function balancoLinhas(b, m) {
-    const mostraAnt = b.ant !== 0 || m > b.base;
-    return `<div class="bal">
-      ${mostraAnt ? `<div class="bal-row"><span>${b.ant >= 0 ? 'Sobrou' : 'Faltou'} de ${nomeMes(addMonths(m, -1))} <a class="small" href="#ajustes" aria-label="Ajustar o saldo entre meses">ajustar</a></span><b class="num ${b.ant < 0 ? 'danger' : ''}">${b.ant < 0 ? '− ' : ''}${brl(Math.abs(b.ant))}</b></div>` : ''}
-      <div class="bal-row"><span>+ Receitas</span><b class="num green">${brl(b.R)}</b></div>
-      <div class="bal-row"><span>− Despesas</span><b class="num">${brl(b.D)}</b></div>
-    </div>`;
+  // ---------------------------------------------------------------- Contas (tela principal)
+  // Uma conta só, igual em todo o app:
+  //   Dinheiro do mês (o que sobrou do mês anterior + receitas) − Já pago − Falta pagar = Sobra no fim do mês
+  function resumoMes(m) {
+    const b = balanco(m);
+    const atual = m === ym();
+    // contas de meses anteriores que ficaram sem pagar aparecem no mês atual, para pagar daqui mesmo
+    const atrasadas = atual ? vencendo().filter((c) => c.mes < m) : [];
+    const abertas = b.des.filter((c) => !c.pago).sort((x, y) => (x.dia - y.dia) || (y.valorMes - x.valorMes));
+    const pagas = b.des.filter((c) => c.pago).sort((x, y) => (x.dia - y.dia) || (y.valorMes - x.valorMes));
+    const aPagar = [...atrasadas, ...abertas];
+    const vAtras = sum(atrasadas, (c) => c.valorMes);
+    const sobrouAntes = Math.round((b.ant + vAtras) * 100) / 100;   // o que veio do mês anterior, sem descontar o que ainda não foi pago
+    return {
+      b, atual, aPagar, pagas, receitas: b.rec.slice().sort((x, y) => (x.dia - y.dia) || (y.valorMes - x.valorMes)),
+      sobrouAntes, mostraAntes: sobrouAntes !== 0 || m > b.base,
+      dinheiro: Math.round((sobrouAntes + b.R) * 100) / 100,
+      pago: sum(pagas, (c) => c.valorMes), falta: sum(aPagar, (c) => c.valorMes),
+      sobra: b.final
+    };
   }
-  function viewPainel() {
-    const r = resumo(S.mes);
-    const bal = balanco(S.mes);
-    const mt = mercadoTotais(); const rv = reservaTotais();
-    const atual = S.mes === ym();
-    let alerta = '';
-    const naoPagas = r.des.filter((c) => !c.pago);
-    {
-      const v = vencendo();
-      const antigas = v.filter((c) => c.mes < ym());
-      const seta = I.right.replace('<svg', '<svg width="18" height="18"');
-      if (antigas.length && S.mes >= antigas[0].mes) {
-        const mesAnt = antigas[0].mes; const doMes = antigas.filter((c) => c.mes === mesAnt);
-        const outros = antigas.length - doMes.length;
-        alerta = `<button class="alert" data-act="ir-mes" data-mes="${mesAnt}" style="width:100%;text-align:left;cursor:pointer;font:inherit"><span class="ic">${I.bell}</span><span style="flex:1;min-width:0"><b>${doMes.length} conta${doMes.length > 1 ? 's' : ''} de ${MESES[Number(mesAnt.slice(5)) - 1]} sem pagar</b><br><span class="small muted">${brl(sum(doMes, (c) => c.valorMes))}${outros ? ` · e mais ${outros} em outros meses` : ''} · toque para ver</span></span>${seta}</button>`;
-      } else if (atual) {
-        const doMes = v.filter((c) => c.mes === ym());
-        if (doMes.length) {
-          const atras = doMes.filter((c) => c.dias < 0);
-          const t = atras.length ? `${atras.length} conta${atras.length > 1 ? 's' : ''} atrasada${atras.length > 1 ? 's' : ''}` : `${doMes.length} conta${doMes.length > 1 ? 's vencem' : ' vence'} até dia ${Math.max(...doMes.map((c) => c.dia))}`;
-          alerta = `<a class="alert" href="#contas"><span class="ic">${I.bell}</span><span style="flex:1;min-width:0"><b>${t}</b><br><span class="small muted">${brl(sum(doMes, (c) => c.valorMes))} a pagar · toque para ver</span></span>${seta}</a>`;
-        }
-      }
-    }
-    if (!alerta && naoPagas.length) {
-      const prox = Math.min(...naoPagas.map((c) => c.dia));
-      alerta = `<a class="alert ok" href="#contas"><span class="ic">${I.bell}</span><span style="flex:1;min-width:0"><b>${naoPagas.length} conta${naoPagas.length > 1 ? 's' : ''} a pagar</b><br><span class="small muted">${brl(r.aPagar)} · próxima vence dia ${prox}</span></span></a>`;
-    } else if (!alerta && r.des.length) {
-      alerta = `<div class="alert ok"><span class="ic">${I.ok}</span><span><b>Tudo pago em ${monthLabel(S.mes).toLowerCase()}</b></span></div>`;
-    }
-    if (!r.l.length && !bal.ant) {
-      return `<div class="card empty"><h2>Nenhuma conta em ${monthLabel(S.mes).toLowerCase()}</h2><p style="margin:0">Lance o salário, o aluguel e as outras contas. As que se repetem aparecem sozinhas nos próximos meses.</p><button class="btn primary" data-act="nova-conta">${I.plus} Lançar primeira conta</button></div>`;
-    }
-    const pctMerc = mt.limite ? Math.min(100, Math.round((mt.total / mt.limite) * 100)) : 0;
-    const pctRes = rv.meta ? Math.min(100, Math.round((rv.estimado / rv.meta) * 100)) : 0;
-    return `
-    <div class="grid">
-      <section class="card hero" aria-label="Disponível em ${nomeMes(S.mes)}">
-        <span class="label">Disponível em ${nomeMes(S.mes)}</span>
-        <span class="big num ${bal.final >= 0 ? 'green' : 'danger'}">${brl(bal.final)}</span>
-        ${balancoLinhas(bal, S.mes)}
-        <span class="small muted">É o que sobra depois de todas as contas e gastos lançados, e passa para ${nomeMes(addMonths(S.mes, 1))}.${r.aPagar > 0 ? ` Ainda falta pagar ${brl(r.aPagar)}.` : ''}</span>
-        <button class="btn" data-act="novo-gasto" style="align-self:flex-start">${I.plus} Lançar um gasto</button>
-      </section>
-      <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
-        ${alerta}
-        <a class="card" href="#mercado" style="color:var(--fg)">
-          <div class="row"><h2>Compra do mês</h2><span class="small orange">Ver lista</span></div>
-          <div class="bar"><span style="width:${pctMerc}%"></span></div>
-          <div class="row small"><span class="muted num">Lista: ${brl(mt.total)}</span><b class="num ${mt.sobra >= 0 ? 'green' : 'orange'}">${mt.sobra >= 0 ? 'Sobram ' + brl(mt.sobra) : 'Passou ' + brl(-mt.sobra)}</b></div>
-        </a>
-        <a class="card" href="#reserva" style="color:var(--fg)">
-          <div class="row"><h2>Reserva</h2><span class="small orange">Ver projeção</span></div>
-          <div class="row" style="justify-content:flex-start;align-items:baseline;gap:8px"><span class="mid num blue">${brl(rv.estimado)}</span><span class="small muted">de ${brl(rv.meta)}</span></div>
-          <div class="bar blue"><span style="width:${pctRes}%"></span></div>
-          <span class="small muted">${rv.falta > 0 ? `Falta aportar <b class="blue num">${brl(rv.falta)}</b> este mês` : '<b class="green">Aporte do mês feito</b>'}</span>
-        </a>
-        ${(() => { const d = desejosPendentes()[0]; if (!d) return ''; const m = mesesPara(d.valor);
-          return `<a class="card" href="#desejos" style="color:var(--fg)"><div class="row"><h2>Próximo desejo</h2><span class="small orange">Ver lista</span></div>
-          <div class="row"><span class="title" style="font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h(d.nome)}</span><b class="num">${brl(d.valor)}</b></div>
-          <span class="small muted">${m.txt}</span></a>`; })()}
-      </div>
-    </div>`;
-  }
-
-  // ---------------------------------------------------------------- Contas
   function statusConta(c) {
-    if (c.natureza === 'receita') return c.pago ? ['Recebido', ''] : [`Cai dia ${c.dia}`, ''];
+    const m = c.mes || S.mes;
+    if (c.natureza === 'receita') return [`Entra dia ${c.dia}`, 'muted'];
     if (c.pago) return ['Pago', ''];
-    const d = prazo(c, S.mes);
+    const d = prazo(c, m);
     if (d === null) return [`Vence dia ${c.dia}`, ''];
-    if (d < 0) return [S.mes < ym() ? `Atrasada · venceu ${pad(c.dia)}/${S.mes.slice(5)}` : `Atrasada · dia ${c.dia}`, 'danger'];
+    if (d < 0) return [m < ym() ? `Atrasada · venceu ${pad(c.dia)}/${m.slice(5)}` : `Atrasada · dia ${c.dia}`, 'danger'];
     if (d === 0) return ['Vence hoje', ''];
     if (d === 1) return ['Vence amanhã', ''];
     return [`Vence dia ${c.dia}`, ''];
@@ -636,40 +578,60 @@
     const rec = c.natureza === 'receita';
     const [st, cls] = statusConta(c);
     const sub = [c.tipo, c.quem, c.parcelaTxt && `parcela ${c.parcelaTxt}`].filter(Boolean).join(' · ');
-    return `<div class="item ${c.pago ? 'done' : ''}">
-      <button class="check ${rec ? 'rec' : ''} ${c.pago ? 'on' : ''}" data-act="pagar" data-id="${c.id}" aria-pressed="${c.pago}" aria-label="${c.pago ? 'Desmarcar' : (rec ? 'Marcar como recebida' : 'Marcar como paga')}: ${h(c.nome)}">${c.pago ? I.check : ''}</button>
-      <div class="body" data-act="editar-conta" data-id="${c.id}" role="button" tabindex="0" aria-label="Editar ${h(c.nome)}"><span class="title">${h(c.nome)}</span><span class="sub">${h(sub)}${c.ajustado ? ' · valor só deste mês' : ''}</span></div>
-      <div class="end"><span class="val num ${rec && !c.pago ? 'green' : ''}">${brl(c.valorMes)}</span><span class="when ${cls}">${st}</span></div>
+    const mesAttr = c.mes && c.mes !== S.mes ? ` data-mes="${c.mes}"` : '';
+    const esquerda = rec
+      ? `<span class="entra" aria-hidden="true">${I.plus}</span>`
+      : `<button class="check ${c.pago ? 'on' : ''}" data-act="pagar" data-id="${c.id}"${mesAttr} aria-pressed="${c.pago}" aria-label="${c.pago ? 'Desmarcar como paga' : 'Marcar como paga'}: ${h(c.nome)}">${c.pago ? I.check : ''}</button>`;
+    return `<div class="item ${c.pago && !rec ? 'done' : ''}">
+      ${esquerda}
+      <div class="body" data-act="editar-conta" data-id="${c.id}"${mesAttr} role="button" tabindex="0" aria-label="Editar ${h(c.nome)}"><span class="title">${h(c.nome)}</span><span class="sub">${h(sub)}${c.ajustado ? ' · valor só deste mês' : ''}</span></div>
+      <div class="end"><span class="val num ${rec ? 'green' : ''}">${brl(c.valorMes)}</span><span class="when ${cls}">${st}</span></div>
     </div>`;
   }
   function viewContas() {
-    const b = balanco(S.mes);
-    const prox = addMonths(S.mes, 1);
-    const recs = b.rec.slice().sort((x, y) => (x.dia - y.dia) || (y.valorMes - x.valorMes));
-    const dess = b.des.slice().sort((x, y) => (x.pago - y.pago) || (x.dia - y.dia) || (y.valorMes - x.valorMes));
-    const aReceber = sum(b.rec.filter((c) => !c.pago), (c) => c.valorMes);
-    const coluna = (tipo, lista, total, falta) => {
-      const rec = tipo === 'receita';
-      return `<section class="col" aria-label="${rec ? 'Receitas' : 'Despesas'}">
-        <div class="col-h">
-          <div><h2>${rec ? 'Receitas' : 'Despesas'}</h2><span class="small muted">${falta > 0 ? `${rec ? 'A receber' : 'A pagar'}: <b class="num ${rec ? 'green' : 'orange'}">${brl(falta)}</b>` : (lista.length ? (rec ? 'Tudo recebido' : 'Tudo pago') : '')}</span></div>
-          <b class="num ${rec ? 'green' : ''}" style="font-size:18px">${brl(total)}</b>
-        </div>
-        <div class="list">${lista.map(linhaConta).join('') || `<span class="small muted" style="padding:8px 4px">Nenhuma ${rec ? 'receita' : 'despesa'} em ${nomeMes(S.mes)}.</span>`}</div>
-        <button class="btn ghost add" data-act="nova-conta" data-nat="${tipo}">${I.plus} ${rec ? 'Nova receita' : 'Nova despesa'}</button>
-      </section>`;
-    };
+    const r = resumoMes(S.mes);
+    const mes = nomeMes(S.mes);
+    const nContas = r.aPagar.length + r.pagas.length;
+    const pct = nContas ? Math.round((r.pagas.length / nContas) * 100) : 0;
+    const vazio = !r.b.l.length && !r.aPagar.length && !r.mostraAntes;
+    if (vazio) {
+      return `<div class="card empty"><h2>Nada lançado em ${monthLabel(S.mes).toLowerCase()}</h2><p style="margin:0">Comece pelo salário e pelas contas fixas. O que se repete aparece sozinho nos próximos meses.</p>
+        <div class="row" style="flex-wrap:wrap;justify-content:center"><button class="btn primary" data-act="nova-conta" data-nat="receita">${I.plus} Lançar receita</button><button class="btn primary" data-act="nova-conta">${I.plus} Lançar conta</button></div></div>`;
+    }
+    const contas = (n) => `${n} conta${n === 1 ? '' : 's'}`;
     return `
-      <section class="card hero balanco" aria-label="Balanço de ${nomeMes(S.mes)}">
-        <span class="label">Balanço de ${nomeMes(S.mes)}</span>
-        ${balancoLinhas(b, S.mes)}
-        <div class="bal-total"><span>Fica para ${nomeMes(prox)}</span><b class="big num ${b.final >= 0 ? 'green' : 'danger'}">${b.final < 0 ? '− ' : ''}${brl(Math.abs(b.final))}</b></div>
+      <section class="card resumo" aria-label="Resumo de ${mes}">
+        <div class="res-row"><span>Dinheiro do mês</span><b class="num">${brl(r.dinheiro)}</b></div>
+        <div class="res-row"><span>Já pago <small>${r.pagas.length} de ${nContas}</small></span><b class="num">− ${brl(r.pago)}</b></div>
+        <div class="res-row"><span>Falta pagar <small>${contas(r.aPagar.length)}</small></span><b class="num ${r.falta > 0 ? 'orange' : ''}">− ${brl(r.falta)}</b></div>
+        <div class="bar" role="img" aria-label="${pct}% das contas pagas"><span style="width:${pct}%"></span></div>
+        <div class="res-total"><span>${r.sobra >= 0 ? 'Sobra no fim do mês' : 'Falta no fim do mês'}</span><b class="big num ${r.sobra >= 0 ? 'green' : 'danger'}">${brl(Math.abs(r.sobra))}</b></div>
       </section>
       <div class="cols">
-        ${coluna('receita', recs, b.R, aReceber)}
-        ${coluna('despesa', dess, b.D, b.aPagar)}
+        <section class="col" aria-label="Falta pagar">
+          <div class="col-h"><h2>Falta pagar</h2><b class="num ${r.falta > 0 ? 'orange' : ''}">${brl(r.falta)}</b></div>
+          <div class="list">${r.aPagar.map(linhaConta).join('') || `<div class="alert ok"><span class="ic">${I.ok}</span><span><b>Tudo pago em ${mes}.</b></span></div>`}</div>
+          <button class="btn ghost add" data-act="nova-conta">${I.plus} Nova conta</button>
+        </section>
+        <div class="col">
+          <section class="col" aria-label="Já pago">
+            <div class="col-h"><h2>Já pago</h2><b class="num">${brl(r.pago)}</b></div>
+            <div class="list">${r.pagas.map(linhaConta).join('') || `<span class="small muted" style="padding:4px">Nenhuma conta paga ainda. Toque no quadrado de uma conta quando pagar.</span>`}</div>
+          </section>
+          <section class="col" aria-label="Dinheiro do mês">
+            <div class="col-h"><h2>Dinheiro do mês</h2><b class="num green">${brl(r.dinheiro)}</b></div>
+            <div class="list">
+              ${r.mostraAntes ? `<div class="item"><span class="entra ${r.sobrouAntes < 0 ? 'neg' : ''}" aria-hidden="true">${r.sobrouAntes < 0 ? '−' : I.plus}</span>
+                <div class="body" style="cursor:default"><span class="title">${r.sobrouAntes >= 0 ? 'Sobrou' : 'Faltou'} de ${nomeMes(addMonths(S.mes, -1))}</span><span class="sub">passa de um mês para o outro · <a href="#ajustes">ajustar</a></span></div>
+                <div class="end"><span class="val num ${r.sobrouAntes >= 0 ? 'green' : 'danger'}">${brl(Math.abs(r.sobrouAntes))}</span></div></div>` : ''}
+              ${r.receitas.map(linhaConta).join('')}
+              ${!r.receitas.length && !r.mostraAntes ? '<span class="small muted" style="padding:4px">Nenhuma receita lançada.</span>' : ''}
+            </div>
+            <button class="btn ghost add" data-act="nova-conta" data-nat="receita">${I.plus} Nova receita</button>
+          </section>
+        </div>
       </div>
-      <p class="hint">Toque no quadrado para marcar como paga ou recebida. Toque no nome para mudar valor, dia de vencimento ou apagar. O que sobra (ou falta) num mês passa para o seguinte.</p>`;
+      <p class="hint">Toque no quadrado quando pagar uma conta: ela vai para "Já pago". Toque no nome para mudar valor, dia ou apagar.</p>`;
   }
 
   // ---------------------------------------------------------------- Mercado
@@ -775,25 +737,16 @@
     return S.data.desejos.filter((d) => !d.comprado)
       .sort((a, b) => (PRIO[a.prioridade]?.[1] ?? 1) - (PRIO[b.prioridade]?.[1] ?? 1) || (a.ordem || 0) - (b.ordem || 0) || String(a.criado_em).localeCompare(String(b.criado_em)));
   }
-  function livrePorMes() {
-    // primeiro mês (de hoje até 6 meses à frente) em que sobra dinheiro depois de todas as contas
-    // (mercado e aporte na reserva entram como contas fixas, então não são descontados de novo)
-    let m = ym();
-    for (let i = 0; i < 7; i++, m = addMonths(m, 1)) {
-      const r = resumo(m);
-      if (!r.l.length) continue;
-      const livre = r.sobra;
-      if (livre > 0) return { livre, mes: m, atual: i === 0 };
-    }
-    return { livre: 0, mes: ym(), atual: true };
-  }
+  // Quando o desejo cabe na sobra prevista (a mesma "Sobra no fim do mês" da tela de Contas)
   function mesesPara(valor) {
-    const { livre, mes, atual } = livrePorMes(); const v = Number(valor) || 0;
+    const v = Number(valor) || 0;
     if (!v) return { n: 0, txt: 'Sem valor definido' };
-    if (livre <= 0) return { n: null, txt: 'Nos próximos meses não sobra dinheiro depois das contas' };
-    const n = Math.ceil(v / livre);
-    const quando = atual ? 'do mês' : `de ${MESES[Number(mes.slice(5)) - 1]} em diante`;
-    return { n, txt: n <= 1 ? `<b class="green">Cabe na sobra ${quando}</b> (${brl(livre)})` : `Juntando a sobra ${quando} (${brl(livre)}/mês), dá em <b class="green">${n} meses</b>` };
+    let m = ym();
+    for (let i = 0; i < 24; i++, m = addMonths(m, 1)) {
+      const f = balanco(m).final;
+      if (f >= v) return { n: i, txt: i === 0 ? `<b class="green">Cabe na sobra de ${nomeMes(m)}</b> (${brl(f)})` : `Pela sobra prevista, dá para comprar em <b class="green">${monthLabel(m).toLowerCase()}</b>` };
+    }
+    return { n: null, txt: 'Pela sobra prevista, ainda não cabe nos próximos 2 anos' };
   }
   const linkSeguro = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
   function viewDesejos() {
@@ -831,7 +784,7 @@
         <div class="card"><span class="small muted">Total</span><span class="mid num">${brl(total)}</span></div>
       </div>
       <div class="list">${pend.map(item).join('') || `<div class="card empty"><span>Nenhum desejo na lista ainda. Anote o que vocês querem comprar e em que ordem.</span><button class="btn primary" data-act="novo-desejo">${I.plus} Adicionar desejo</button></div>`}</div>
-      <p class="hint">Toque no quadrado quando comprar. Use as setas para mudar a ordem dentro da mesma prioridade. "Sobra do mês" é o que fica depois de todas as contas.</p>
+      <p class="hint">Toque no quadrado quando comprar. Use as setas para mudar a ordem dentro da mesma prioridade. A previsão usa a "Sobra no fim do mês" da tela de Contas.</p>
       ${comprados.length ? `<section class="card"><h2>Já compramos</h2><div class="list">${comprados.map((d) => `<div class="item done">
         <button class="check on" data-act="desejo-comprado" data-id="${d.id}" aria-label="Voltar para a lista: ${h(d.nome)}">${I.check}</button>
         <div class="body" data-act="editar-desejo" data-id="${d.id}" role="button" tabindex="0"><span class="title">${h(d.nome)}</span><span class="sub">${d.comprado_em ? 'Comprado em ' + dateBR(d.comprado_em) : 'Comprado'}</span></div>
@@ -1010,7 +963,7 @@
     const podeEncerrar = editando && d.recorrencia !== 'unica' && S.mes > d.inicio;
     const escolheEscopo = editando && S.v4 && d.recorrencia !== 'unica';
     const mesCurto = monthShort(S.mes);
-    return `<div class="sheet-head"><h2>${editando ? 'Editar' : (d.gasto && nat === 'despesa' ? 'Novo' : 'Nova')} ${nat === 'receita' ? 'receita' : (d.gasto && !editando ? 'gasto' : 'conta')}</h2><button class="iconbtn" data-act="fechar" aria-label="Fechar">${I.x}</button></div>
+    return `<div class="sheet-head"><h2>${editando ? 'Editar' : 'Nova'} ${nat === 'receita' ? 'receita' : 'conta'}</h2><button class="iconbtn" data-act="fechar" aria-label="Fechar">${I.x}</button></div>
       <form class="form" data-form="conta">
         <div class="seg nat" role="group" aria-label="Tipo de lançamento">
           <button type="button" data-act="draft" data-k="natureza" data-v="despesa" aria-pressed="${nat === 'despesa'}">Despesa</button>
@@ -1030,10 +983,10 @@
           <select class="input" id="c-inicio" name="inicio">${opcoesMes(d.inicio || S.mes)}</select>
           <span class="hint" id="c-inicio-hint">${hintInicio(d)}</span>
         </div>
-        ${editando ? '' : `<div class="field"><span class="lbl">${nat === 'receita' ? 'Já recebeu?' : 'Já pagou?'}</span>
-          <div class="seg" role="group" aria-label="${nat === 'receita' ? 'Já recebeu' : 'Já pagou'}">
+        ${editando || nat === 'receita' ? '' : `<div class="field"><span class="lbl">Já pagou?</span>
+          <div class="seg" role="group" aria-label="Já pagou">
             <button type="button" data-act="draft" data-k="jaPago" data-v="nao" aria-pressed="${d.jaPago !== 'sim'}">Ainda não</button>
-            <button type="button" data-act="draft" data-k="jaPago" data-v="sim" aria-pressed="${d.jaPago === 'sim'}">${nat === 'receita' ? 'Já recebi' : 'Já paguei'}</button>
+            <button type="button" data-act="draft" data-k="jaPago" data-v="sim" aria-pressed="${d.jaPago === 'sim'}">Já paguei</button>
           </div></div>`}
         <div class="field"><span class="lbl">Tipo</span><div class="chips">${chips(TIPOS[nat], 'tipo')}</div></div>
         <div class="field"><span class="lbl">De quem é</span><div class="chips">${chips(quemOpcoes(), 'quem')}</div></div>
@@ -1105,7 +1058,7 @@
     if (S.phase === 'auth') { app.innerHTML = authScreen(); return; }
     if (S.phase === 'recovery') { app.innerHTML = recoveryScreen(); return; }
     if (S.phase === 'onboarding') { app.innerHTML = onboardingScreen(); return; }
-    const views = { painel: viewPainel, contas: viewContas, mercado: viewMercado, desejos: viewDesejos, reserva: viewReserva, ajustes: viewAjustes };
+    const views = { contas: viewContas, mercado: viewMercado, desejos: viewDesejos, reserva: viewReserva, ajustes: viewAjustes };
     const scroll = window.scrollY;
     app.innerHTML = shell(views[S.view]());
     window.scrollTo(0, scroll);
@@ -1130,7 +1083,7 @@
   const actions = {
     'auth-view': (el) => { S.authView = el.dataset.v; S.msg = ''; render(); },
     'onb-tab': (el) => { S.onboardTab = el.dataset.v; S.msg = ''; render(); },
-    logout: async () => { await API.signOut(); S.phase = 'auth'; S.authView = 'login'; S.familia = null; S.membro = null; lsDel('casa-view'); render(); },
+    logout: async () => { await API.signOut(); S.phase = 'auth'; S.authView = 'login'; S.familia = null; S.membro = null;  render(); },
     mes: (el) => { S.mes = addMonths(S.mes, Number(el.dataset.v)); render(); },
     'nova-conta': (el) => {
       const rec = el && el.dataset && el.dataset.nat === 'receita';
@@ -1139,15 +1092,15 @@
       openSheet('conta', { natureza: nat, valor: 0, nome: '', dia: hoje, tipo: rec ? 'Salário' : 'Fixa', quem: 'Casa', recorrencia: 'mensal', parcelas: 2, inicio: inicioSugerido(hoje, nat), inicioAuto: true, jaPago: 'nao' });
     },
     // Gasto do dia a dia: uma vez só, de hoje, já pago. Desconta na hora do disponível do mês
-    'novo-gasto': () => openSheet('conta', { natureza: 'despesa', valor: 0, nome: '', dia: new Date().getDate(), tipo: 'Outros', quem: S.membro?.nome || 'Casa', recorrencia: 'unica', parcelas: 2, inicio: ym(), inicioAuto: false, jaPago: 'sim', gasto: true }),
-    'ir-hoje': () => { S.mes = ym(); if (S.view === 'painel') render(); else location.hash = 'painel'; },
+    'ir-hoje': () => { S.mes = ym(); if (S.view === 'contas') render(); else location.hash = 'contas'; },
     'editar-conta': (el) => {
       const c = S.data.contas.find((x) => x.id === el.dataset.id); if (!c) return;
+      // conta atrasada de outro mês: abre no mês dela
+      if (el.dataset.mes && el.dataset.mes !== S.mes) { S.mes = el.dataset.mes; render(); }
       const cm = contasDoMes(S.mes).find((x) => x.id === c.id);
       const valor = cm ? cm.valorMes : Number(c.valor);
       openSheet('conta', { ...c, valor, valor0: valor, escopo: cm && cm.ajustado ? 'mes' : 'sempre' });
     },
-    'ir-mes': (el) => { S.mes = el.dataset.mes; S.filtroContas = 'despesa'; if (S.view === 'contas') render(); else location.hash = 'contas'; },
     draft: (el) => {
       syncDraft();
       const k = el.dataset.k; const v = el.dataset.v;
@@ -1160,13 +1113,14 @@
     fechar: () => closeSheet(),
     'fechar-fora': (el, ev) => { if (ev.target === el) closeSheet(); },
     pagar: (el) => {
-      const id = el.dataset.id;
-      const c = contasDoMes(S.mes).find((x) => x.id === id); if (!c) return;
-      const p = S.data.pagamentos.find((x) => x.conta_id === id && x.mes === S.mes);
+      const id = el.dataset.id; const m = el.dataset.mes || S.mes;
+      const c = contasDoMes(m).find((x) => x.id === id); if (!c) return;
+      const p = S.data.pagamentos.find((x) => x.conta_id === id && x.mes === m);
       if (c.pago) { if (p && p.ajustado) upd('pagamentos', p.id, { pago: false }); else if (p) del('pagamentos', p.id); }
       else if (p) upd('pagamentos', p.id, { pago: true });
-      else ins('pagamentos', { conta_id: id, mes: S.mes, valor: c.valorMes, pago: true, ajustado: false });
+      else ins('pagamentos', { conta_id: id, mes: m, valor: c.valorMes, pago: true, ajustado: false });
       render();
+      if (m !== S.mes) toast(`${c.nome} paga. Ficou registrada em ${nomeMes(m)}.`);
     },
     'encerrar-conta': () => {
       const d = S.sheet.draft;
@@ -1352,7 +1306,7 @@
       if (!d.id) {
         const nova = { ...row, valor, fim: null };
         const salvo = ins('contas', nova);
-        if (d.jaPago === 'sim') {
+        if (d.jaPago === 'sim' && d.natureza === 'despesa') {
           // marca o primeiro mês como pago (grava depois que a conta existir no banco)
           const pg = { id: uuid(), familia_id: S.familia.id, conta_id: nova.id, mes: inicio, valor, pago: true, ajustado: false, criado_em: new Date().toISOString() };
           S.data.pagamentos.push(pg);
@@ -1479,7 +1433,7 @@
   // ---------------------------------------------------------------- navegação
   function route() {
     const v = location.hash.replace('#', '');
-    S.view = VIEWS.includes(v) ? v : 'painel';
+    S.view = VIEWS.includes(v) ? v : 'contas';
     S.confirmExcluir = false;
     if (S.sheet) closeSheet();
     if (S.phase === 'app') { render(); window.scrollTo(0, 0); }
@@ -1495,16 +1449,15 @@
     if (!session) { S.phase = 'auth'; render(); return; }
     await loadAll();
     if (S.phase === 'app') {
-      const v = location.hash.replace('#', ''); S.view = VIEWS.includes(v) ? v : 'painel';
+      const v = location.hash.replace('#', ''); S.view = VIEWS.includes(v) ? v : 'contas';
       // Abre no mês mais antigo que ainda tem conta sem pagar; senão, no mês atual
-      const pend = mesComPendencia();
-      if (pend) S.mes = pend;
-      else if (!contasDoMes(S.mes).length) {
+      // Abre sempre no mês atual (as contas atrasadas de meses anteriores aparecem nele)
+      if (!contasDoMes(S.mes).length && !vencendo().length) {
         const futuros = S.data.contas.map((c) => c.inicio).filter((m) => m > S.mes).sort();
         if (futuros.length) S.mes = futuros[0];
       }
       if (!subscribed) { API.subscribe(() => scheduleReload()); subscribed = true; }
-      loadCDI().then(() => { if (S.view === 'reserva' || S.view === 'painel') safeRender(); });
+      loadCDI().then(() => { if (S.view === 'reserva') safeRender(); });
       setTimeout(avisarVencimentos, 1500);
     }
     render();

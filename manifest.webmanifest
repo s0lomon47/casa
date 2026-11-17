@@ -4,7 +4,7 @@
   "short_name": "Ca$a",
   "description": "O que vence, o que sobra e o que está investido.",
   "lang": "pt-BR",
-  "start_url": "./#painel",
+  "start_url": "./#contas",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0D0D0D",
