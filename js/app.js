@@ -588,6 +588,24 @@
       <div class="end"><span class="val num ${rec ? 'green' : ''}">${brl(c.valorMes)}</span><span class="when ${cls}">${st}</span></div>
     </div>`;
   }
+  // Ajuste do que sobrou do mês anterior: guarda a diferença como um lançamento "Ajuste de saldo" naquele mês
+  const NOME_AJUSTE = 'Ajuste de saldo';
+  const ajusteDoMes = (m) => S.data.contas.find((c) => c.nome === NOME_AJUSTE && c.recorrencia === 'unica' && c.inicio === m);
+  function sheetSobra() {
+    const d = S.sheet.draft;
+    return `<div class="sheet-head"><h2>Quanto sobrou de ${nomeMes(d.mesAnt)}?</h2><button class="iconbtn" data-act="fechar" aria-label="Fechar">${I.x}</button></div>
+      <form class="form" data-form="sobra">
+        <p class="small muted" style="margin:0">Pelo que está lançado no app, ${d.atual >= 0 ? 'sobraram' : 'faltaram'} <b>${brl(Math.abs(d.atual))}</b>. Se o valor de verdade for outro (por exemplo, teve um gasto que não foi lançado), digite o valor certo.</p>
+        <div class="field" style="align-items:center"><label for="s-valor">Valor que sobrou de verdade</label><input class="input bigvalue num green" id="s-valor" name="valor" inputmode="numeric" data-money value="${fmtNum(Math.abs(d.atual))}"></div>
+        <div class="seg" role="group" aria-label="Sobrou ou faltou">
+          <button type="button" data-act="draft" data-k="sinal" data-v="mais" aria-pressed="${d.sinal !== 'menos'}">Sobrou</button>
+          <button type="button" data-act="draft" data-k="sinal" data-v="menos" aria-pressed="${d.sinal === 'menos'}">Faltou</button>
+        </div>
+        <span class="hint">O app lança a diferença como "${NOME_AJUSTE}" em ${nomeMes(d.mesAnt)}, e tudo se recalcula. Dica: se lembrar o que foi o gasto, é melhor lançar ele em ${nomeMes(d.mesAnt)} com o nome certo.</span>
+        <div class="sheet-foot"><button class="btn primary" type="submit">Salvar</button></div>
+      </form>`;
+  }
+
   function viewContas() {
     const r = resumoMes(S.mes);
     const mes = nomeMes(S.mes);
@@ -617,12 +635,13 @@
           <section class="col" aria-label="Já pago">
             <div class="col-h"><h2>Já pago</h2><b class="num">${brl(r.pago)}</b></div>
             <div class="list">${r.pagas.map(linhaConta).join('') || `<span class="small muted" style="padding:4px">Nenhuma conta paga ainda. Toque no quadrado de uma conta quando pagar.</span>`}</div>
+            <button class="btn ghost add" data-act="novo-gasto">${I.plus} Lançar um gasto já feito</button>
           </section>
           <section class="col" aria-label="Dinheiro do mês">
             <div class="col-h"><h2>Dinheiro do mês</h2><b class="num green">${brl(r.dinheiro)}</b></div>
             <div class="list">
               ${r.mostraAntes ? `<div class="item"><span class="entra ${r.sobrouAntes < 0 ? 'neg' : ''}" aria-hidden="true">${r.sobrouAntes < 0 ? '−' : I.plus}</span>
-                <div class="body" style="cursor:default"><span class="title">${r.sobrouAntes >= 0 ? 'Sobrou' : 'Faltou'} de ${nomeMes(addMonths(S.mes, -1))}</span><span class="sub">passa de um mês para o outro · <a href="#ajustes">ajustar</a></span></div>
+                <div class="body" data-act="ajustar-sobra" role="button" tabindex="0" aria-label="Corrigir quanto ${r.sobrouAntes >= 0 ? 'sobrou' : 'faltou'} de ${nomeMes(addMonths(S.mes, -1))}"><span class="title">${r.sobrouAntes >= 0 ? 'Sobrou' : 'Faltou'} de ${nomeMes(addMonths(S.mes, -1))}</span><span class="sub">toque para corrigir o valor</span></div>
                 <div class="end"><span class="val num ${r.sobrouAntes >= 0 ? 'green' : 'danger'}">${brl(Math.abs(r.sobrouAntes))}</span></div></div>` : ''}
               ${r.receitas.map(linhaConta).join('')}
               ${!r.receitas.length && !r.mostraAntes ? '<span class="small muted" style="padding:4px">Nenhuma receita lançada.</span>' : ''}
@@ -1034,7 +1053,7 @@
     let root = $('#sheet-root');
     if (!root) { root = document.createElement('div'); root.id = 'sheet-root'; document.body.appendChild(root); }
     if (!S.sheet) { root.innerHTML = ''; document.body.style.overflow = ''; return; }
-    const html = S.sheet.type === 'conta' ? sheetConta() : S.sheet.type === 'aporte' ? sheetAporte() : S.sheet.type === 'desejo' ? sheetDesejo() : S.sheet.type === 'item' ? sheetItem() : sheetAplicacao();
+    const html = S.sheet.type === 'conta' ? sheetConta() : S.sheet.type === 'aporte' ? sheetAporte() : S.sheet.type === 'desejo' ? sheetDesejo() : S.sheet.type === 'item' ? sheetItem() : S.sheet.type === 'sobra' ? sheetSobra() : sheetAplicacao();
     root.innerHTML = `<div class="sheet-back" data-act="fechar-fora"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
     document.body.style.overflow = 'hidden';
   }
@@ -1092,6 +1111,15 @@
       openSheet('conta', { natureza: nat, valor: 0, nome: '', dia: hoje, tipo: rec ? 'Salário' : 'Fixa', quem: 'Casa', recorrencia: 'mensal', parcelas: 2, inicio: inicioSugerido(hoje, nat), inicioAuto: true, jaPago: 'nao' });
     },
     // Gasto do dia a dia: uma vez só, de hoje, já pago. Desconta na hora do disponível do mês
+    'ajustar-sobra': () => {
+      const r = resumoMes(S.mes);
+      openSheet('sobra', { mesAnt: addMonths(S.mes, -1), atual: r.sobrouAntes, sinal: r.sobrouAntes < 0 ? 'menos' : 'mais' });
+    },
+    // Gasto que já foi feito: uma vez só, no mês que está na tela, já pago
+    'novo-gasto': () => {
+      const dia = S.mes === ym() ? new Date().getDate() : 1;
+      openSheet('conta', { natureza: 'despesa', valor: 0, nome: '', dia, tipo: 'Outros', quem: S.membro?.nome || 'Casa', recorrencia: 'unica', parcelas: 2, inicio: S.mes, inicioAuto: false, jaPago: 'sim' });
+    },
     'ir-hoje': () => { S.mes = ym(); if (S.view === 'contas') render(); else location.hash = 'contas'; },
     'editar-conta': (el) => {
       const c = S.data.contas.find((x) => x.id === el.dataset.id); if (!c) return;
@@ -1337,6 +1365,37 @@
       ins('aportes', { aplicacao_id: fd.get('aplicacao_id'), data: fd.get('data') || todayISO(), valor });
       closeSheet(); render(); toast('Aporte registrado.');
       loadCDI().then(safeRender);
+    },
+    async sobra(fd) {
+      syncDraft();
+      const d = S.sheet.draft;
+      const alvo = (d.sinal === 'menos' ? -1 : 1) * parseMoney(fd.get('valor'));
+      const delta = Math.round((alvo - d.atual) * 100) / 100;
+      if (Math.abs(delta) < 0.005) { closeSheet(); return; }
+      const aj = ajusteDoMes(d.mesAnt);
+      const atualAj = aj ? (aj.natureza === 'receita' ? 1 : -1) * Number(aj.valor) : 0;
+      const novo = Math.round((atualAj + delta) * 100) / 100;
+      const natureza = novo >= 0 ? 'receita' : 'despesa';
+      const valor = Math.abs(novo);
+      if (aj) {
+        const p = S.data.pagamentos.find((x) => x.conta_id === aj.id && x.mes === d.mesAnt);
+        if (valor < 0.005) del('contas', aj.id);
+        else {
+          upd('contas', aj.id, { natureza, valor, tipo: natureza === 'receita' ? 'Extra' : 'Outros' });
+          if (natureza === 'despesa' && !p) ins('pagamentos', { conta_id: aj.id, mes: d.mesAnt, valor, pago: true, ajustado: false });
+          else if (p) upd('pagamentos', p.id, { valor, pago: true });
+        }
+      } else {
+        const nova = { nome: NOME_AJUSTE, valor, natureza, tipo: natureza === 'receita' ? 'Extra' : 'Outros', quem: 'Casa', dia: daysInMonth(d.mesAnt), recorrencia: 'unica', inicio: d.mesAnt, parcelas: null, fim: null };
+        const salvo = ins('contas', nova);
+        if (natureza === 'despesa') {
+          const pg = { id: uuid(), familia_id: S.familia.id, conta_id: nova.id, mes: d.mesAnt, valor, pago: true, ajustado: false, criado_em: new Date().toISOString() };
+          S.data.pagamentos.push(pg);
+          salvo.then(() => mut(() => API.insert('pagamentos', limpa('pagamentos', pg))));
+        }
+      }
+      closeSheet(); render();
+      toast(`Pronto: ${alvo >= 0 ? 'sobraram' : 'faltaram'} ${brl(Math.abs(alvo))} de ${nomeMes(d.mesAnt)}.`);
     },
     async desejo(fd) {
       syncDraft();
