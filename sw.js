@@ -1,7 +1,7 @@
 // Ca$a — service worker: abre rápido e funciona mesmo com internet fraca.
 // Dados (Supabase e Banco Central) sempre vêm da rede.
-const CACHE = 'casa-v11';
-const SHELL = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/config.js', 'manifest.webmanifest',
+const CACHE = 'casa-v12';
+const SHELL = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/config.js', 'js/vendor/supabase.js', 'manifest.webmanifest',
   'privacidade.html', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'favicon.ico'];
 
 self.addEventListener('install', (e) => {

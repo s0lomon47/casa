@@ -4,7 +4,11 @@
   'use strict';
 
   const CFG = window.CASA_CONFIG || {};
-  const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY || !window.supabase;
+  // Modo demonstração SÓ quando o app não foi configurado. Se está configurado e algo
+  // não carregou (internet fraca), mostra um aviso para tentar de novo — nunca a família de exemplo.
+  const CONFIGURADO = !!(String(CFG.SUPABASE_URL || '').trim() && String(CFG.SUPABASE_ANON_KEY || '').trim());
+  const DEMO = !CONFIGURADO;
+  const SEM_BIBLIOTECA = CONFIGURADO && !window.supabase;
   const TABLES = ['contas', 'pagamentos', 'mercado_itens', 'aplicacoes', 'aportes', 'desejos'];
 
   // ---------------------------------------------------------------- utilidades
@@ -180,7 +184,7 @@
     };
   }
 
-  const API = DEMO ? demoBackend() : supaBackend();
+  const API = DEMO ? demoBackend() : (SEM_BIBLIOTECA ? null : supaBackend());
 
   // ---------------------------------------------------------------- estado
   const S = {
@@ -1521,7 +1525,7 @@
     }
     render();
   }
-  API.onAuth((ev) => {
+  if (API) API.onAuth((ev) => {
     if (ev === 'PASSWORD_RECOVERY') { S.phase = 'recovery'; render(); }
     if (ev === 'SIGNED_OUT') { S.phase = 'auth'; render(); }
   });
@@ -1549,8 +1553,18 @@
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
-  boot().catch((e) => {
-    console.error(e);
-    $('#app').innerHTML = `<div class="auth"><div class="auth-box"><h1>Não consegui abrir</h1><p class="muted">${h(traduzErro(e))}</p><button class="btn primary" onclick="location.reload()">Tentar de novo</button></div></div>`;
-  });
+  const telaSemConexao = (msg) => {
+    $('#app').innerHTML = `<div class="auth"><div class="auth-box"><div class="auth-logo"><img src="icons/icon.svg" alt=""><h1 style="font-size:32px">Sem conexão</h1>
+      <p>${h(msg)}</p></div><button class="btn primary block" id="tentar-de-novo">Tentar de novo</button></div></div>`;
+    const b = $('#tentar-de-novo'); if (b) b.addEventListener('click', () => location.reload());
+  };
+  if (SEM_BIBLIOTECA) {
+    telaSemConexao('Não consegui carregar o app agora. Confira o Wi-Fi ou os dados móveis e tente de novo. Suas contas estão guardadas e não mudaram.');
+  } else {
+    boot().catch((e) => {
+      console.error(e);
+      const m = traduzErro(e);
+      telaSemConexao(/conex|internet|fetch|network/i.test(m) ? 'Não consegui falar com o servidor agora. Confira o Wi-Fi ou os dados móveis e tente de novo. Suas contas estão guardadas e não mudaram.' : m);
+    });
+  }
 })();
