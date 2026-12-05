@@ -15,10 +15,11 @@
 
 ## O que ele faz
 
-- **Contas, numa tela só:** dinheiro do mês − já pago − falta pagar = sobra no fim do mês. Um toque marca a conta como paga e ela passa para "Já pago". O que sobra passa para o mês seguinte. As contas que se repetem aparecem sozinhas; parcelas contam até acabar.
-- **Vencimentos:** cada conta tem o dia de vencimento; o app abre no mês que ainda tem conta em aberto, avisa o que vence em até 3 dias e o que está atrasado. Dá para mudar o valor só de um mês (conta de luz, cartão).
-- **Lista de desejos:** o que a família quer comprar, por prioridade, com a previsão de quando cabe no orçamento.
-- **Lista do mercado:** itens por categoria e em ordem alfabética, com quantidade e total sempre visível no topo. O que você já tem vai para "Em casa" (estoque), sai da soma e pode voltar sozinho para a lista no mês que você escolher.
+- **Quanto vai sobrar, logo de cara:** a tela principal mostra em número grande quanto sobra no fim do mês e uma barra com o que já foi pago, o que falta pagar e o que sobra. O que sobra passa para o mês seguinte.
+- **Contas por urgência:** atrasadas, próximos 7 dias e mais para frente, com "vence hoje", "em 3 dias". Um toque no círculo marca como paga (e dá para desfazer). Contas que se repetem aparecem sozinhas; parcelas contam até acabar; o valor pode mudar só num mês (luz, cartão).
+- **Botão Lançar:** escolhe em palavras simples entre conta para pagar, gasto que já fez ou dinheiro que entrou.
+- **Lista de compras com carrinho:** no mercado, toque no círculo de cada item que colocar no carrinho; o topo mostra o total do carrinho, da lista e quanto sobra do limite. Em "Terminei as compras", os itens vão para "Já tem em casa" e voltam sozinhos para a lista no mês seguinte. Categorias automáticas, ordem alfabética e quantidade.
+- **Lista de desejos:** o que a família quer comprar, por prioridade, com a previsão de quando cada item cabe na sobra, em ordem.
 - **Reserva e investimentos (em azul):** registre os aportes; o rendimento é estimado com o CDI do dia, direto do Banco Central. Projeção de 12 meses até a meta.
 - **Família:** cada casa cria a sua com o sobrenome ("Ca$a Silva") e convida os outros com um código.
 - **Funciona no PC e no celular:** no navegador ou instalado na tela inicial (Android e iPhone). Tema escuro e claro.
